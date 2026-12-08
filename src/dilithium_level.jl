@@ -777,20 +777,20 @@ end
 # HASH_OIDS and prehash_message: src/prehash.jl, shared with HashSLH-DSA.
 
 # M′ for HashML-DSA (FIPS 204 Alg. 4/5): 0x01 ‖ |ctx| ‖ ctx ‖ OID ‖ PH(M).
-function prehash_mprime(msg::Vector{UInt8}, hash_alg::String, context::Vector{UInt8})
+function prehash_mprime(msg::Vector{UInt8}, hash_alg::AbstractString, context::Vector{UInt8})
     haskey(HASH_OIDS, hash_alg) || throw(ArgumentError("Unknown hash algorithm: $hash_alg"))
     return catbytes(0x01, UInt8(length(context)), context, HASH_OIDS[hash_alg], prehash_message(msg, hash_alg))
 end
 
 """HashML-DSA.Sign (FIPS 204 Alg. 4) with caller-supplied 32-byte `rnd`."""
-function dilithium_sign_prehash_derand(msg::Vector{UInt8}, sk::Vector{UInt8}, hash_alg::String, rnd::Vector{UInt8};
+function dilithium_sign_prehash_derand(msg::Vector{UInt8}, sk::Vector{UInt8}, hash_alg::AbstractString, rnd::Vector{UInt8};
                                        context::Vector{UInt8}=UInt8[])
     length(context) > 255 && throw(ArgumentError("Context string must be ≤ 255 bytes (FIPS 204 §5.2)"))
     return dilithium_sign_internal(prehash_mprime(msg, hash_alg, context), sk, rnd)
 end
 
 """HashML-DSA.Sign (FIPS 204 Alg. 4). Hedged by default; `hedged=false` is the deterministic variant."""
-function dilithium_sign_prehash(msg::Vector{UInt8}, sk::Vector{UInt8}, hash_alg::String;
+function dilithium_sign_prehash(msg::Vector{UInt8}, sk::Vector{UInt8}, hash_alg::AbstractString;
                                 hedged::Bool=true, context::Vector{UInt8}=UInt8[])
     rnd = hedged ? rand(RandomDevice(), UInt8, 32) : zeros(UInt8, 32)
     try
@@ -802,7 +802,7 @@ end
 
 """HashML-DSA.Verify (FIPS 204 Alg. 5). A context over 255 bytes is rejected (returns false)."""
 function dilithium_verify_prehash(msg::Vector{UInt8}, sig::Vector{UInt8}, pk::Vector{UInt8},
-                                  hash_alg::String; context::Vector{UInt8}=UInt8[])
+                                  hash_alg::AbstractString; context::Vector{UInt8}=UInt8[])
     length(context) > 255 && return false
     return dilithium_verify_internal(prehash_mprime(msg, hash_alg, context), sig, pk)
 end

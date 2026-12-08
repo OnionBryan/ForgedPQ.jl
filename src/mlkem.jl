@@ -8,7 +8,6 @@ Architecture follows NistyPQC.jl pattern:
 """
 module MLKEM
 
-using SHA
 using Random
 using ..Wipe: wipe!
 using ..Bytes: catbytes
@@ -87,7 +86,7 @@ for (category, params) in CATEGORY_PARAMS
 
     const IDENTIFIER = "ML-KEM-$(KYBER_K * KYBER_N)"
 
-    include("kyber_kem.jl")
+    include($(joinpath(@__DIR__, "kyber_kem.jl")))
 
     end # module $category
 end

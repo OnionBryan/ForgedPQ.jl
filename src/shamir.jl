@@ -43,16 +43,13 @@ function shamir_share(secret::Integer, k::Int, n::Int, p::Integer=PRIME_P)
     n < p || throw(ArgumentError("Number of shares n=$n must be < p"))
     (secret < 0 || secret >= p) && throw(ArgumentError("Secret out of range [0, p)"))
 
-    # Build random polynomial: f(x) = secret + a1*x + ... + a_{k-1}*x^{k-1}
+    # Build random polynomial: f(x) = secret + a1*x + ... + a_{k-1}*x^{k-1}.
+    # Every coefficient, including a_{k-1}, must be uniform in [0, p): forcing a_{k-1} != 0
+    # rules out one candidate secret given k - 1 shares and breaks perfect secrecy for small p.
     coeffs = Vector{BigInt}(undef, k)
     coeffs[1] = BigInt(secret)
     for j in 2:k
         coeffs[j] = rand(Random.RandomDevice(), big(0):(p-1))
-    end
-    # Ensure leading coefficient is nonzero to preserve threshold
-    # (rwot8 best practice: zero leading coeff reduces threshold by 1)
-    if k >= 2 && coeffs[k] == 0
-        coeffs[k] = rand(Random.RandomDevice(), big(1):(p-1))
     end
 
     # Evaluate polynomial at x=1..n using Horner's method
@@ -74,12 +71,13 @@ end
 Lagrange interpolation at x = 0 from the first `k` of `shares`. Duplicate x-coordinates (mod p)
 throw `ArgumentError`. Shares carry no integrity: a modified share gives a wrong secret, not an error.
 """
-function shamir_reconstruct(shares::Vector{Tuple{Int, T}}, k::Int, p::Integer=PRIME_P) where T <: Integer
+function shamir_reconstruct(shares::AbstractVector{Tuple{Int, T}}, k::Int, p::Integer=PRIME_P) where T <: Integer
     k < 1 && throw(ArgumentError("Threshold k must be >= 1, got $k"))
     length(shares) < k && throw(ArgumentError("Need >= $k shares, got $(length(shares))"))
     check_modulus(p)
 
-    subset = view(shares, 1:k)          # no copy: Int shares would leave their values in plain data
+    f = firstindex(shares)
+    subset = view(shares, f:f+k-1)      # no copy: Int shares would leave their values in plain data
 
     # Validate: no duplicate x-coordinates in the field (x and x + p are the same point)
     xs = [mod(big(s[1]), p) for s in subset]
@@ -87,10 +85,10 @@ function shamir_reconstruct(shares::Vector{Tuple{Int, T}}, k::Int, p::Integer=PR
 
     # Lagrange interpolation at x=0, over BigInt (Int differences of x-coordinates can overflow)
     result = big(0)
-    for i in 1:length(subset)
-        xi, yi = xs[i], subset[i][2]
+    for i in 1:k
+        xi, yi = xs[i], subset[firstindex(subset) + i - 1][2]
         num, den = big(1), big(1)
-        for j in 1:length(subset)
+        for j in 1:k
             i == j && continue
             xj = xs[j]
             num = mod(num * (0 - xj), p)
@@ -109,14 +107,16 @@ end
 Split raw bytes into Shamir shares. Convenience wrapper that handles
 BigInt encoding/decoding for byte-oriented secret material (keys, hashes).
 """
-function shamir_share_bytes(secret_bytes::Vector{UInt8}, k::Int, n::Int, p::Integer=PRIME_P)
+function shamir_share_bytes(secret_bytes::AbstractVector{UInt8}, k::Int, n::Int, p::Integer=PRIME_P)
     isempty(secret_bytes) && throw(ArgumentError("secret must be at least 1 byte"))
     # Big-endian bytes straight into one BigInt (mpz_import), with no hex String copy.
-    secret_int = BigInt()
-    GC.@preserve secret_bytes ccall((:__gmpz_import, Base.GMP.libgmp), Cvoid,
-        (Ref{BigInt}, Csize_t, Cint, Csize_t, Cint, Csize_t, Ptr{UInt8}),
-        secret_int, length(secret_bytes), 1, 1, 1, 0, secret_bytes)
-    return shamir_share(secret_int, k, n, p)
+    with_vector(secret_bytes) do sb
+        secret_int = BigInt()
+        GC.@preserve sb ccall((:__gmpz_import, Base.GMP.libgmp), Cvoid,
+            (Ref{BigInt}, Csize_t, Cint, Csize_t, Cint, Csize_t, Ptr{UInt8}),
+            secret_int, length(sb), 1, 1, 1, 0, sb)
+        return shamir_share(secret_int, k, n, p)
+    end
 end
 
 """
@@ -125,7 +125,7 @@ end
 Reconstruct raw bytes from Shamir shares. `nbytes` is the expected output
 length (e.g., 32 for a 256-bit key).
 """
-function shamir_reconstruct_bytes(shares::Vector{Tuple{Int, T}}, k::Int, nbytes::Int, p::Integer=PRIME_P) where T <: Integer
+function shamir_reconstruct_bytes(shares::AbstractVector{Tuple{Int, T}}, k::Int, nbytes::Int, p::Integer=PRIME_P) where T <: Integer
     nbytes >= 1 || throw(ArgumentError("nbytes must be >= 1, got $nbytes"))
     secret_int = shamir_reconstruct(shares, k, p)
     # A value of more than nbytes bytes means inconsistent shares or a wrong nbytes.

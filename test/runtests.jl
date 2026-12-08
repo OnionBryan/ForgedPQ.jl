@@ -1,6 +1,6 @@
 using Test
 using ForgedPQ
-import JSON, SHA
+import JSON, SHA, CodecZlib
 
 println("=" ^ 70)
 println("  ForgedPQ.jl — Test Suite")
@@ -9,7 +9,11 @@ println("=" ^ 70)
 const KAT_DIR = joinpath(@__DIR__, "kat")
 isdir(KAT_DIR) || error("KAT directory not found at $KAT_DIR — the ACVP vectors are required")
 h(x) = hex2bytes(x)
-groups(file, pred) = [g for g in JSON.parsefile(joinpath(KAT_DIR, file))["testGroups"] if pred(g)]
+function parse_kat(file)
+    path = joinpath(KAT_DIR, file)
+    endswith(file, ".gz") ? open(io -> JSON.parse(CodecZlib.GzipDecompressorStream(io)), path) : JSON.parsefile(path)
+end
+groups(file, pred) = [g for g in parse_kat(file)["testGroups"] if pred(g)]
 
 # ==================== Keccak (FIPS 202) ====================
 
@@ -32,7 +36,7 @@ end
 
 for (ps, Cat) in [("ML-KEM-512", MLKEM.Category1), ("ML-KEM-768", MLKEM.Category3), ("ML-KEM-1024", MLKEM.Category5)]
     @testset "$ps ACVP" begin
-        for g in groups("mlkem_keygen_prompt.json", g -> g["parameterSet"] == ps)
+        for g in groups("mlkem_keygen_prompt.json.gz", g -> g["parameterSet"] == ps)
             @testset "KeyGen ($(length(g["tests"])))" begin
                 for tc in g["tests"]
                     pk, sk = Cat.kyber_kem_keypair_derand(vcat(h(tc["d"]), h(tc["z"])))
@@ -41,7 +45,7 @@ for (ps, Cat) in [("ML-KEM-512", MLKEM.Category1), ("ML-KEM-768", MLKEM.Category
                 end
             end
         end
-        for g in groups("mlkem_encapdecap_prompt.json", g -> g["parameterSet"] == ps)
+        for g in groups("mlkem_encapdecap_prompt.json.gz", g -> g["parameterSet"] == ps)
             @testset "$(g["function"]) ($(length(g["tests"])))" begin
                 for tc in g["tests"]
                     if g["function"] == "encapsulation"
@@ -85,7 +89,7 @@ end
 
 for (ps, Cat) in [("ML-DSA-44", MLDSA.Category2), ("ML-DSA-65", MLDSA.Category3), ("ML-DSA-87", MLDSA.Category5)]
     @testset "$ps ACVP" begin
-        for g in groups("mldsa_keygen_prompt.json", g -> g["parameterSet"] == ps)
+        for g in groups("mldsa_keygen_prompt.json.gz", g -> g["parameterSet"] == ps)
             @testset "KeyGen ($(length(g["tests"])))" begin
                 for tc in g["tests"]
                     pk, sk = Cat.dilithium_keygen_derand(h(tc["seed"]))
@@ -95,7 +99,7 @@ for (ps, Cat) in [("ML-DSA-44", MLDSA.Category2), ("ML-DSA-65", MLDSA.Category3)
             end
         end
 
-        for g in groups("mldsa_siggen_prompt.json", g -> g["parameterSet"] == ps)
+        for g in groups("mldsa_siggen_prompt.json.gz", g -> g["parameterSet"] == ps)
             label = "SigGen $(g["signatureInterface"])/$(g["preHash"])$(g["externalMu"] ? "/μ" : "")" *
                     " $(g["deterministic"] ? "det" : "hedged") ($(length(g["tests"])))"
             @testset "$label" begin
@@ -114,7 +118,7 @@ for (ps, Cat) in [("ML-DSA-44", MLDSA.Category2), ("ML-DSA-65", MLDSA.Category3)
             end
         end
 
-        for g in groups("mldsa_sigver_prompt.json", g -> g["parameterSet"] == ps)
+        for g in groups("mldsa_sigver_prompt.json.gz", g -> g["parameterSet"] == ps)
             label = "SigVer $(g["signatureInterface"])/$(g["preHash"])$(g["externalMu"] ? "/μ" : "") ($(length(g["tests"])))"
             @testset "$label" begin
                 for tc in g["tests"]

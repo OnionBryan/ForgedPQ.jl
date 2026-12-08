@@ -141,9 +141,9 @@ for (name, level) in ((:MLDSA44, :Category2), (:MLDSA65, :Category3), (:MLDSA87,
     HashML-DSA.Sign (FIPS 204 Alg. 4). `hash` names the pre-hash function, e.g. `"SHA2-256"`,
     `"SHA2-512"`, `"SHA3-256"`, `"SHAKE-128"`, `"SHAKE-256"`. A 32-byte `rnd` fixes the randomness.
     """
-    sign_prehash(secret_key::ByteVec, message::ByteVec, hash::String; context::ByteVec = UInt8[], hedged::Bool = true) =
+    sign_prehash(secret_key::ByteVec, message::ByteVec, hash::AbstractString; context::ByteVec = UInt8[], hedged::Bool = true) =
         with_vector((sk, m, c) -> L.dilithium_sign_prehash(m, sk, hash; hedged, context = c), secret_key, message, context)
-    sign_prehash(secret_key::ByteVec, message::ByteVec, hash::String, rnd::ByteVec; context::ByteVec = UInt8[]) =
+    sign_prehash(secret_key::ByteVec, message::ByteVec, hash::AbstractString, rnd::ByteVec; context::ByteVec = UInt8[]) =
         with_vector((sk, m, r, c) -> L.dilithium_sign_prehash_derand(m, sk, hash, r; context = c), secret_key, message, rnd, context)
 
     """
@@ -151,7 +151,7 @@ for (name, level) in ((:MLDSA44, :Category2), (:MLDSA65, :Category3), (:MLDSA87,
 
     HashML-DSA.Verify (FIPS 204 Alg. 5). Malformed inputs return `false`.
     """
-    verify_prehash(public_key::ByteVec, message::ByteVec, signature::ByteVec, hash::String; context::ByteVec = UInt8[]) =
+    verify_prehash(public_key::ByteVec, message::ByteVec, signature::ByteVec, hash::AbstractString; context::ByteVec = UInt8[]) =
         with_vector((pk, m, s, c) -> L.dilithium_verify_prehash(m, s, pk, hash; context = c), public_key, message, signature, context)
     end
 end

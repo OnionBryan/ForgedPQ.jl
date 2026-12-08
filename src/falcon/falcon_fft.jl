@@ -15,7 +15,6 @@
 # ============================================================================
 module FalconFFT
 
-using LinearAlgebra
 import ...Wipe: wipe!
 
 const q = 12 * 1024 + 1   # 12289

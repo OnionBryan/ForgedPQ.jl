@@ -9,7 +9,6 @@ buffer mutated in place, as in the specification.
 module SLHDSA
 
 using Random
-import SHA
 import ..Keccak, ..Sha2
 using ..Wipe: wipe!
 using ..Bytes: catbytes
@@ -134,7 +133,7 @@ hash_full(p::Params, data, s::Sha2.Scratch = Sha2.Scratch()) = p.cat == 1 ? Sha2
 # that held them are wiped.
 function hmac(p::Params, key::AbstractVector{UInt8}, msg::AbstractVector{UInt8})
     B = p.cat == 1 ? 64 : 128
-    k0 = zeros(UInt8, B); copyto!(k0, 1, key, 1, length(key))
+    k0 = zeros(UInt8, B); copyto!(k0, 1, key, firstindex(key), length(key))
     ipad = k0 .⊻ 0x36; opad = k0 .⊻ 0x5c
     s = Sha2.Scratch(); a = UInt8[]; inner = UInt8[]; b = UInt8[]
     try
@@ -391,13 +390,21 @@ function split_digest(p::Params, digest)
     digest[1:ka], t, (l & leaf_mask(p)) % UInt32
 end
 
+# Copy `len` bytes from `v` starting at 0-based byte offset `off`, regardless of `v`'s axes.
+function copy_slice(v::AbstractVector{UInt8}, off::Int, len::Int)
+    out = Vector{UInt8}(undef, len)
+    len == 0 || copyto!(out, 1, v, firstindex(v) + off, len)
+    out
+end
+
 """Algorithm 18, slh_keygen_internal: `(pk, sk)` from SK.seed, SK.prf and PK.seed (n bytes each)."""
 function keygen_internal(p::Params, skseed::AbstractVector{UInt8}, skprf::AbstractVector{UInt8}, pkseed::AbstractVector{UInt8})
     n = p.n
     (length(skseed), length(skprf), length(pkseed)) == (n, n, n) ||
         throw(ArgumentError("$(p.name) key generation takes three $n-byte seeds"))
-    c = new_ctx(p, collect(UInt8, pkseed), collect(UInt8, skseed))
+    c = new_ctx(p, copy_slice(pkseed, 0, n), zeros(UInt8, n))
     try
+        copyto!(c.skseed, 1, skseed, firstindex(skseed), n)
         adrs = zeros(UInt8, 32); set_layer!(adrs, p.d - 1)
         root = xmss_node(c, 0, p.hp, adrs)
         return catbytes(c.pkseed, root), catbytes(skseed, skprf, c.pkseed, root)
@@ -412,9 +419,12 @@ function sign_internal(p::Params, M::AbstractVector{UInt8}, sk::AbstractVector{U
     n = p.n
     length(sk) == sk_bytes(p) || throw(ArgumentError("$(p.name) secret key must be $(sk_bytes(p)) bytes"))
     addrnd === nothing || length(addrnd) == n || throw(ArgumentError("$(p.name) addrnd must be $n bytes"))
-    pkseed = sk[2n+1:3n]; pkroot = sk[3n+1:4n]; skprf = sk[n+1:2n]
-    c = new_ctx(p, pkseed, sk[1:n])
+    pkseed = copy_slice(sk, 2n, n); pkroot = copy_slice(sk, 3n, n)
+    skprf = zeros(UInt8, n)
+    c = new_ctx(p, pkseed, zeros(UInt8, n))
     try
+        copyto!(c.skseed, 1, sk, firstindex(sk), n)
+        copyto!(skprf, 1, sk, firstindex(sk) + n, n)
         R = prf_msg(p, skprf, addrnd === nothing ? pkseed : addrnd, M)
         md, idx_tree, idx_leaf = split_digest(p, h_msg(p, R, pkseed, pkroot, M))
         adrs = zeros(UInt8, 32)
@@ -432,23 +442,24 @@ end
 function verify_internal(p::Params, M::AbstractVector{UInt8}, sig::AbstractVector{UInt8}, pk::AbstractVector{UInt8})
     n = p.n
     (length(pk) == pk_bytes(p) && length(sig) == sig_bytes(p)) || return false
-    pkseed = pk[1:n]; pkroot = pk[n+1:2n]
+    pkseed = copy_slice(pk, 0, n); pkroot = copy_slice(pk, n, n)
     c = new_ctx(p, pkseed, UInt8[])
     fl = p.k * (p.a + 1) * n
-    R = sig[1:n]
+    sig1 = Base.has_offset_axes(sig) ? copy_slice(sig, 0, length(sig)) : sig
+    R = sig1[1:n]
     md, idx_tree, idx_leaf = split_digest(p, h_msg(p, R, pkseed, pkroot, M))
     adrs = zeros(UInt8, 32)
     set_tree!(adrs, idx_tree); set_type!(adrs, FORS_TREE); set_keypair!(adrs, idx_leaf)
-    pkf = fors_pk_from_sig(c, view(sig, n+1:n+fl), md, adrs)
-    ht_verify(c, pkf, view(sig, n+fl+1:length(sig)), idx_tree, idx_leaf, pkroot)
+    pkf = fors_pk_from_sig(c, view(sig1, n+1:n+fl), md, adrs)
+    ht_verify(c, pkf, view(sig1, n+fl+1:length(sig1)), idx_tree, idx_leaf, pkroot)
 end
 
 # ── External functions (Algorithms 21–25) ────────────────────────────────────
 # M′ = 0x00 ‖ |ctx| ‖ ctx ‖ M (pure) or 0x01 ‖ |ctx| ‖ ctx ‖ OID ‖ PH(M) (pre-hash).
 pure_mprime(M, ctx) = catbytes(0x00, UInt8(length(ctx)), ctx, M)
-function prehash_mprime(M, hash::String, ctx)
+function prehash_mprime(M, hash::AbstractString, ctx)
     haskey(HASH_OIDS, hash) || throw(ArgumentError("Unknown hash algorithm: $hash"))
-    catbytes(0x01, UInt8(length(ctx)), ctx, HASH_OIDS[hash], prehash_message(collect(UInt8, M), hash))
+    catbytes(0x01, UInt8(length(ctx)), ctx, HASH_OIDS[hash], prehash_message(copy_slice(M, 0, length(M)), hash))
 end
 check_context(ctx) = length(ctx) <= 255 || throw(ArgumentError("Context string must be ≤ 255 bytes (FIPS 205 §10.2)"))
 
@@ -494,8 +505,8 @@ for (name, params) in PARAMS
     """
     function keygen(seed::AbstractVector{UInt8})
         length(seed) == 3 * P.n || throw(ArgumentError("$NAME seed must be $(3 * P.n) bytes"))
-        n = P.n
-        pk, sk = keygen_internal(P, view(seed, 1:n), view(seed, n+1:2n), view(seed, 2n+1:3n))
+        n = P.n; f = firstindex(seed)
+        pk, sk = keygen_internal(P, view(seed, f:f+n-1), view(seed, f+n:f+2n-1), view(seed, f+2n:f+3n-1))
         (; public_key = pk, secret_key = sk)
     end
     function keygen()
@@ -542,12 +553,12 @@ for (name, params) in PARAMS
     hash_slh_sign (FIPS 205 Alg. 23). `hash` names the pre-hash function, e.g. `"SHA2-256"`,
     `"SHA2-512"`, `"SHA3-256"`, `"SHAKE-128"`, `"SHAKE-256"`.
     """
-    function sign_prehash(secret_key::AbstractVector{UInt8}, message::AbstractVector{UInt8}, hash::String;
+    function sign_prehash(secret_key::AbstractVector{UInt8}, message::AbstractVector{UInt8}, hash::AbstractString;
                           context::AbstractVector{UInt8} = UInt8[], hedged::Bool = true)
         check_context(context)
         hedged_sign(P, prehash_mprime(message, hash, context), secret_key, hedged)
     end
-    function sign_prehash(secret_key::AbstractVector{UInt8}, message::AbstractVector{UInt8}, hash::String,
+    function sign_prehash(secret_key::AbstractVector{UInt8}, message::AbstractVector{UInt8}, hash::AbstractString,
                           addrnd::AbstractVector{UInt8}; context::AbstractVector{UInt8} = UInt8[])
         check_context(context)
         SLHDSA.sign_internal(P, prehash_mprime(message, hash, context), secret_key, addrnd)
@@ -559,7 +570,7 @@ for (name, params) in PARAMS
     hash_slh_verify (FIPS 205 Alg. 25). Malformed inputs and unknown hash names return `false`.
     """
     function verify_prehash(public_key::AbstractVector{UInt8}, message::AbstractVector{UInt8},
-                            signature::AbstractVector{UInt8}, hash::String; context::AbstractVector{UInt8} = UInt8[])
+                            signature::AbstractVector{UInt8}, hash::AbstractString; context::AbstractVector{UInt8} = UInt8[])
         (length(context) <= 255 && haskey(SLHDSA.HASH_OIDS, hash)) || return false
         SLHDSA.verify_internal(P, prehash_mprime(message, hash, context), signature, public_key)
     end

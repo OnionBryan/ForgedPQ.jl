@@ -4,13 +4,14 @@
 Implementations of NIST FIPS post-quantum cryptographic standards:
 - **ML-KEM** (FIPS 203): Module-Lattice Key Encapsulation (Kyber) — 512/768/1024
 - **ML-DSA** (FIPS 204): Module-Lattice Digital Signatures (Dilithium) — 44/65/87
+- **SLH-DSA** (FIPS 205): Stateless Hash-Based Digital Signatures (SPHINCS+) — all 12 SHA2/SHAKE sets
 - **FN-DSA** (Falcon): NTRU-lattice signatures — Falcon-512 / Falcon-1024; exact key certificate,
   float-free keygen, message recovery (FALCON-MRM)
 - **X25519** (RFC 7748) and **X-Wing** (X25519 + ML-KEM-768 hybrid KEM)
 - **Shamir**: (k,n)-threshold secret sharing over GF(2^521-1)
 
-ML-KEM and ML-DSA pass 855 NIST ACVP vectors across every interface; Falcon signing is
-byte-exact with the round-3 C reference implementation.
+ML-KEM, ML-DSA and SLH-DSA pass all 2,103 NIST ACVP vectors across every interface; Falcon signing
+is byte-exact with the round-3 C reference implementation.
 
 ## Quick Start
 

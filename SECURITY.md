@@ -240,6 +240,7 @@ Do not open public issues for security vulnerabilities.
 
 - [FIPS 203 — ML-KEM](https://csrc.nist.gov/pubs/fips/203/final)
 - [FIPS 204 — ML-DSA](https://csrc.nist.gov/pubs/fips/204/final)
+- [FIPS 205 — SLH-DSA](https://csrc.nist.gov/pubs/fips/205/final)
 - [SP 800-227 — Recommendations for KEMs](https://csrc.nist.gov/News/2025/nist-publishes-sp-800-227)
 - [KyberSlash FAQ](https://kyberslash.cr.yp.to/faq.html)
 - [RUSTSEC-2025-0144 — ML-DSA Decompose timing](https://rustsec.org/advisories/RUSTSEC-2025-0144.html)

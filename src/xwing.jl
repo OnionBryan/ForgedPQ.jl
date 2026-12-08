@@ -9,7 +9,7 @@ Keys and ciphertexts are the draft's fixed-length byte strings.
 """
 module XWing
 
-using SHA, Random
+using Random
 using ..Wipe: wipe!
 using ..Bytes: catbytes
 import ..Keccak

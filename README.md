@@ -8,7 +8,7 @@ Post-quantum cryptography in pure Julia: the three NIST post-quantum standards �
 (FIPS 203), ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) — and Falcon, the NTRU-lattice signature
 NIST is standardizing as FN-DSA (FIPS 206).
 
-Status: alpha (0.5.0). The API may change before 1.0. Formerly PQJulia.jl.
+Status: 0.6.0. The API may change before 1.0. Formerly PQJulia.jl.
 
 | Standard | Algorithm | Parameter sets | Status |
 |----------|-----------|----------------|--------|
@@ -172,8 +172,8 @@ using Pkg
 Pkg.add(url="https://github.com/OnionBryan/ForgedPQ.jl")
 ```
 
-Requires Julia 1.10 or later. The only runtime dependencies are the standard libraries `SHA`,
-`Random` and `LinearAlgebra`.
+Requires Julia 1.10 or later. The only runtime dependencies are the standard libraries `SHA` and
+`Random`.
 
 ## Usage
 
@@ -267,6 +267,7 @@ exposure of X25519 and fixed issues.
 
 - [FIPS 203 — ML-KEM](https://csrc.nist.gov/pubs/fips/203/final)
 - [FIPS 204 — ML-DSA](https://csrc.nist.gov/pubs/fips/204/final)
+- [FIPS 205 — SLH-DSA](https://csrc.nist.gov/pubs/fips/205/final)
 - [Falcon specification v1.2](https://falcon-sign.info/falcon.pdf)
 - [pq-crystals reference implementations](https://github.com/pq-crystals)
 - [RFC 7748 — Elliptic Curves for Security (X25519)](https://www.rfc-editor.org/rfc/rfc7748)

@@ -2,7 +2,7 @@
 
 | Files | Source | License |
 |-------|--------|---------|
-| `mlkem_*_prompt.json`, `mldsa_*_prompt.json` | NIST ACVP (usnistgov/ACVP-Server) | Public domain |
+| `mlkem_*_prompt.json.gz`, `mldsa_*_prompt.json.gz` | NIST ACVP (usnistgov/ACVP-Server) | Public domain |
 | `slhdsa_{keygen,siggen,sigver}.json.gz` | NIST ACVP (usnistgov/ACVP-Server) `gen-val/json-files/SLH-DSA-*-FIPS205/internalProjection.json`, commit 112690e8 (2025-06-12), re-encoded (below) | Public domain |
 | `falcon_sign_kat.json`, `falcon_samplerz_kat.json` | tprest/falcon.py `scripts/` (round-3 C implementation outputs) | MIT, © 2018 Thomas Prest |
 | `wycheproof/*.json.gz` | C2SP/wycheproof `testvectors_v1`, commit 3fa63dd0 (2026-09-02) | Apache-2.0 |

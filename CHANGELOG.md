@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 ### Added
 
@@ -39,9 +39,21 @@
 - Falcon verification computes squared norms in `Int64` regardless of the platform's `Int`.
 - HashML-DSA with SHA2-512/224 or SHA2-512/256 threw `UndefVarError` on Julia 1.10 and 1.11, whose
   SHA stdlib lacks them; they are now computed from SHA-512 with the FIPS 180-4 initial values.
+- `mlkem.jl` and `mldsa.jl` now include `kyber_kem.jl` and `dilithium_level.jl` via `@__DIR__`,
+  fixing `JET.report_package` on Julia 1.10 LTS.
+- SLH-DSA `keygen`, `sign_internal`, `verify_internal` and `hmac`, as well as `shamir_share_bytes`
+  and `shamir_reconstruct`, now handle offset arrays and arbitrary `AbstractVector` views without
+  `BoundsError` or `MethodError`; `sign_internal` allocates and wipes `skprf` and `skseed` inside
+  its `try`/`finally`.
+- `shamir_share` draws all polynomial coefficients uniformly from `[0, p)` (including the leading
+  coefficient), preserving exact information-theoretic `(k, n)` secrecy for arbitrary prime moduli.
+- `sign_prehash` and `verify_prehash` accept any `AbstractString` (including `SubString`).
 
 ### Changed
 
+- Removed `LinearAlgebra` from runtime dependencies (only `Random` and `SHA` remain) and dropped
+  unused `SHA` imports.
+- Compressed the remaining uncompressed ACVP prompt JSONs in `test/kat/` to `.json.gz`.
 - LICENSE is the plain MIT text; the NIST note moved to the README. Falcon and X-Wing are marked
   experimental, their specifications not being final.
 - Removed the unused `kyber_basemul!`.

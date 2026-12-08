@@ -4,7 +4,6 @@ Generates MLDSA.Category2 (ML-DSA-44), MLDSA.Category3 (ML-DSA-65), MLDSA.Catego
 """
 module MLDSA
 
-using SHA
 using Random
 using ..Wipe: wipe!
 using ..Bytes: catbytes   # byte concatenation; Base.vcat trips the dispatch gate (src/bytes.jl)
@@ -53,7 +52,6 @@ for (category, params) in CATEGORY_PARAMS
     import ...Prehash: HASH_OIDS, prehash_message
     import ..MLDSA: derived_sizes, wipe!, catbytes
 
-    import SHA
     import ...Keccak
     using Random
 
@@ -79,7 +77,7 @@ for (category, params) in CATEGORY_PARAMS
     const IDENTIFIER = "ML-DSA-$K$L"
 
     # Include parameterized level-specific functions
-    include("dilithium_level.jl")
+    include($(joinpath(@__DIR__, "dilithium_level.jl")))
 
     end # module $category
 end

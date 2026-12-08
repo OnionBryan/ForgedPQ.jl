@@ -106,3 +106,29 @@ end
     @test XWing.decaps(sk, ct) == ss
     @test_throws ArgumentError XWing.decaps(ct, sk)
 end
+
+@testset "Standard-name API takes any byte array: SLH-DSA & Shamir & SubString hash" begin
+    for M in (SLHDSA_SHA2_128f, SLHDSA_SHAKE_128f)
+        seed = rand(UInt8, M.SEED_BYTES); msg = rand(UInt8, 40); rnd = rand(UInt8, M.PUBLIC_KEY_BYTES ÷ 2); ctx = rand(UInt8, 5)
+        pk, sk = M.keygen(seed)
+        sig = M.sign(sk, msg, rnd; context = ctx)
+        ps = M.sign_prehash(sk, msg, SubString("alg:SHA2-256", 5:12), rnd; context = ctx)
+        for wrap in (v -> view(copy(v), :), memof, ZeroBasedAPI)
+            @test M.keygen(wrap(seed)) == (; public_key = pk, secret_key = sk)
+            @test M.sign(wrap(sk), wrap(msg), wrap(rnd); context = wrap(ctx)) == sig
+            @test M.verify(wrap(pk), wrap(msg), wrap(sig); context = wrap(ctx))
+            @test M.sign_prehash(wrap(sk), wrap(msg), SubString("alg:SHA2-256", 5:12), wrap(rnd); context = wrap(ctx)) == ps
+            @test M.verify_prehash(wrap(pk), wrap(msg), wrap(ps), SubString("alg:SHA2-256", 5:12); context = wrap(ctx))
+        end
+    end
+    # ML-DSA prehash accepts SubString hash name
+    pk, sk = MLDSA44.keygen(); msg = rand(UInt8, 20)
+    hsub = SubString("x:SHA3-256", 3:10)
+    @test MLDSA44.verify_prehash(pk, msg, MLDSA44.sign_prehash(sk, msg, hsub), hsub)
+    # Shamir accepts any AbstractVector{UInt8} and share views
+    sec = rand(UInt8, 32)
+    for wrap in (v -> view(copy(v), :), memof, ZeroBasedAPI)
+        sh = shamir_share_bytes(wrap(sec), 3, 5)
+        @test shamir_reconstruct_bytes(view(sh, 2:4), 3, 32) == sec
+    end
+end

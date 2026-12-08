@@ -9,7 +9,7 @@
 # ============================================================================
 module Falcon
 
-using LinearAlgebra, Random
+using Random
 import ..FalconFFT as FF
 import ..FalconSampler as FS
 import ..FalconChaCha as CC
@@ -346,12 +346,20 @@ function ntru_basis(sk)
     B
 end
 
+function _dot(a, b)
+    s = 0.0
+    @inbounds for (x, y) in zip(a, b)
+        s += x * y
+    end
+    s
+end
+
 # ── Klein / GPV sampler over the GS basis ───────────────────────────────────
 # Returns z (the caller wipes it); the running center c is wiped.
 function klein_sample(B, Bgs, gsnorm2, target, σ, σmin, r)
     m = size(B, 1); c = copy(target); z = zeros(Int, m)
     for i in m:-1:1
-        ci = dot(c, @view Bgs[i, :]) / gsnorm2[i]
+        ci = _dot(c, @view Bgs[i, :]) / gsnorm2[i]
         σi = σ / sqrt(gsnorm2[i])
         zi = FS.samplerz(ci, σi, σmin, r)
         z[i] = zi
@@ -385,9 +393,9 @@ function sign_setup_klein(sk)
     for i in 1:m
         v = copy(@view B[i, :])
         for j in 1:i-1
-            v .-= (dot(@view(B[i, :]), @view(Bgs[j, :])) / gsnorm2[j]) .* @view Bgs[j, :]
+            v .-= (_dot(@view(B[i, :]), @view(Bgs[j, :])) / gsnorm2[j]) .* @view Bgs[j, :]
         end
-        Bgs[i, :] .= v; gsnorm2[i] = dot(v, v)
+        Bgs[i, :] .= v; gsnorm2[i] = _dot(v, v)
         wipe!(v)
     end
     (; B, Bgs, gsnorm2)

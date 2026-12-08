@@ -43,7 +43,7 @@ end
 
 """PH(M) for a pre-hash algorithm named as in ACVP ("SHA2-256", "SHAKE-128", ...). SHAKE-128
 gives 256 bits and SHAKE-256 512 bits (FIPS 204 Alg. 4, FIPS 205 Alg. 23)."""
-function prehash_message(msg::Vector{UInt8}, hash_alg::String)::Vector{UInt8}
+function prehash_message(msg::Vector{UInt8}, hash_alg::AbstractString)::Vector{UInt8}
     if hash_alg == "SHA2-256"
         return SHA.sha256(msg)
     elseif hash_alg == "SHA2-384"

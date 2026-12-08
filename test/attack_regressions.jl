@@ -265,7 +265,7 @@ end
 
 # The ACVP block in runtests.jl calls the *_derand and internal entry points. Here the public
 # dilithium_sign / dilithium_sign_prehash with hedged=false must reproduce the deterministic vectors.
-let det = groups("mldsa_siggen_prompt.json",
+let det = groups("mldsa_siggen_prompt.json.gz",
                  g -> g["signatureInterface"] == "external" && g["deterministic"] && !g["externalMu"])
     for (ps, Cat) in [("ML-DSA-44", MLDSA.Category2), ("ML-DSA-65", MLDSA.Category3), ("ML-DSA-87", MLDSA.Category5)]
         @testset "$ps public sign wrappers, ACVP deterministic" begin
