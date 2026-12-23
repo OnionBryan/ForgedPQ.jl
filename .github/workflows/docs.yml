@@ -6,15 +6,27 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and deploy (e.g. v0.6.0); leave blank for main/dev'
+        required: false
+        type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: docs-deploy
+  cancel-in-progress: false
 
 jobs:
   docs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.sha }}
 
       - uses: julia-actions/setup-julia@v3
         with:
@@ -25,6 +37,18 @@ jobs:
       - name: Build and deploy
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
+          if [ -n "$INPUT_TAG" ]; then
+            [[ "$INPUT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]] || {
+              echo "Invalid release tag: $INPUT_TAG" >&2
+              exit 1
+            }
+            export GITHUB_EVENT_NAME=push
+            export GITHUB_REF="refs/tags/$INPUT_TAG"
+            export GITHUB_REF_NAME="$INPUT_TAG"
+            export GITHUB_REF_TYPE=tag
+            export GITHUB_SHA="$(git rev-parse HEAD)"
+          fi
           julia --project=docs -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'
           julia --project=docs docs/make.jl
